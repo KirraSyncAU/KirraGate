@@ -19,5 +19,19 @@
   "wazuh_host": "192.168.1.11",
   "wazuh_syslog_port": "514",
   "wazuh_dashboard_port": "5601",
-  "wazuh_installed": false
+  "wazuh_installed": false,
+  "adguard_enabled": true,
+  "adguard_host": "192.168.1.12",
+  "adguard_admin_port": "80",
+  "adguard_setup_port": "3000",
+  "protect_ads": true,
+  "protect_malware": true,
+  "protect_family": false,
+  "app_block_social": false,
+  "app_block_video": false,
+  "app_block_gaming": false,
+  "dns_provider": "cloudflare",
+  "custom_allow": "",
+  "custom_block": "",
+  "adguard_installed": false
 }

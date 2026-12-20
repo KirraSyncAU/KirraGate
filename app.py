@@ -19,6 +19,12 @@ DEFAULTS = {
     "lan_ip": "192.168.1.1", "lan_prefix": "24",
     "dhcp_start": "192.168.1.100", "dhcp_end": "192.168.1.199",
     "adblock_dns": True, "dns_upstream": "1.1.1.1",
+    "adguard_enabled": True, "adguard_host": "192.168.1.12",
+    "adguard_admin_port": "80", "adguard_setup_port": "3000",
+    "protect_ads": True, "protect_malware": True, "protect_family": False,
+    "app_block_social": False, "app_block_video": False, "app_block_gaming": False,
+    "dns_provider": "cloudflare", "custom_allow": "", "custom_block": "",
+    "adguard_installed": False,
     "wireguard": True, "wg_port": "51820", "wg_network": "10.10.10.1/24",
     "group_kids": True, "group_iot": True, "group_guest": True,
     "kirrawatch_host": "192.168.1.10", "kirrawatch_port": "5514",
@@ -31,7 +37,7 @@ def esc(x): return html.escape(str(x), quote=True)
 
 def validate(c):
     errs = []
-    for k in ("lan_ip", "dhcp_start", "dhcp_end", "dns_upstream", "kirrawatch_host", "wazuh_host"):
+    for k in ("lan_ip", "dhcp_start", "dhcp_end", "dns_upstream", "kirrawatch_host", "wazuh_host", "adguard_host"):
         try: ipaddress.ip_address(c[k])
         except Exception: errs.append(f"{k} is not a valid IP address")
     if c["wan_type"] == "static":
@@ -41,10 +47,12 @@ def validate(c):
     try:
         p = int(c["lan_prefix"]); assert 8 <= p <= 30
     except Exception: errs.append("lan_prefix must be 8-30")
-    for k in ("wg_port", "kirrawatch_port", "wazuh_syslog_port", "wazuh_dashboard_port"):
+    for k in ("wg_port", "kirrawatch_port", "wazuh_syslog_port", "wazuh_dashboard_port", "adguard_admin_port", "adguard_setup_port"):
         try:
             v = int(c[k]); assert 1 <= v <= 65535
         except Exception: errs.append(f"{k} must be a port number")
+    if c.get("dns_provider") not in ("cloudflare", "quad9"):
+        errs.append("dns_provider must be cloudflare or quad9")
     if not errs:
         net = ipaddress.ip_network(f"{c['lan_ip']}/{c['lan_prefix']}", strict=False)
         for k in ("dhcp_start", "dhcp_end"):
@@ -67,7 +75,8 @@ def summary(c):
         f"Internet (WAN): {'automatic (DHCP from your provider)' if c['wan_type']=='dhcp' else 'static '+c['wan_ip']+' via gateway '+c['wan_gateway']}",
         f"Home network (LAN): gateway {c['lan_ip']}/{c['lan_prefix']}",
         f"DHCP addresses for devices: {c['dhcp_start']} to {c['dhcp_end']}",
-        f"Ad-blocking DNS: {'ON (upstream '+c['dns_upstream']+')' if c['adblock_dns'] else 'off'}",
+        f"AdGuard protection: {'ON at '+c['adguard_host']+' (ads/trackers '+('on' if c['protect_ads'] else 'off')+', malware/phishing URLs '+('on' if c['protect_malware'] else 'off')+', family/adult filter '+('on' if c['protect_family'] else 'off')+')' if c['adguard_enabled'] else 'off'}",
+        f"App protection: {', '.join(n for n,k in (('social','app_block_social'),('video','app_block_video'),('gaming','app_block_gaming')) if c[k]) or 'none blocked'}",
         f"WireGuard VPN (remote access home): {'ON, UDP port '+c['wg_port']+', tunnel '+c['wg_network'] if c['wireguard'] else 'off'}",
     ]
     for name, desc in groups(c): lines.append(f"Device group {name}: {desc}")
@@ -82,8 +91,10 @@ def checklist(c):
         f"Set LAN address to {c['lan_ip']}/{c['lan_prefix']} and DHCP range {c['dhcp_start']}–{c['dhcp_end']} (Services > DHCPv4).",
         "Change the OPNsense admin password and enable HTTPS-only web access from LAN.",
     ]
-    if c["adblock_dns"]:
-        items.append(f"Enable Unbound DNS blocklists (Services > Unbound > Blocklist) and set upstream {c['dns_upstream']}; point DHCP DNS to {c['lan_ip']}.")
+    if c["adguard_enabled"]:
+        items.append(f"Install AdGuard Home from the KirraGate Protection panel (one click), open http://{c['adguard_host']}:{c['adguard_setup_port']} once to set the admin password, then admin is http://{c['adguard_host']}:{c['adguard_admin_port']}.")
+        items.append(f"Point LAN DNS at AdGuard: OPNsense Services > DHCPv4 > LAN, set DNS server to {c['adguard_host']} only (remove other DNS servers so devices cannot bypass filtering), save and renew a device lease to test.")
+        items.append("Test protection: browse normally, then check AdGuard Query Log; a known ad domain should show Blocked. See Protection panel test steps.")
     if c["wireguard"]:
         items.append(f"Enable WireGuard (VPN > WireGuard), listen UDP {c['wg_port']}, tunnel {c['wg_network']}; create one peer per phone/laptop and scan the QR code. Forward UDP {c['wg_port']} only if the firewall is behind another router.")
     for name, desc in groups(c):
@@ -120,9 +131,9 @@ def opnsense_xml(c):
   </interfaces>
   <dhcpd><lan><enable>1</enable>
     <range><from>{esc(c['dhcp_start'])}</from><to>{esc(c['dhcp_end'])}</to></range>
-    <dnsserver>{esc(c['lan_ip'])}</dnsserver>
+    <dnsserver>{esc(c['adguard_host'] if c['adguard_enabled'] else c['lan_ip'])}</dnsserver>
   </lan></dhcpd>
-  <unbound><enable>1</enable><!-- adblock: {'enable blocklists in Services > Unbound > Blocklist' if c['adblock_dns'] else 'blocklists off'} --></unbound>
+  <unbound><enable>1</enable><!-- AdGuard Home {'ON: DHCP DNS points to '+esc(c['adguard_host'])+'; install from KirraGate Protection panel' if c['adguard_enabled'] else 'off'} --></unbound>
   <syslog>
     <remoteserver>{esc(c['kirrawatch_host'])}</remoteserver>
     <remoteserverport>{esc(c['kirrawatch_port'])}</remoteserverport>
@@ -360,6 +371,184 @@ def wazuh_test_send(c, demo=False):
         s.sendto(msg.encode(), (c["wazuh_host"], int(c["wazuh_syslog_port"])))
     return {"ok": True, "sent_to": f"{c['wazuh_host']}:{c['wazuh_syslog_port']}/udp", "message": msg}
 
+# --- AdGuard Home protection (default ON) -----------------------------------
+DNS_PROVIDERS = {
+    "cloudflare": {"name": "Cloudflare (1.1.1.1, fast, privacy-focused)",
+                   "doh": "https://dns.cloudflare-dns.com/dns-query",
+                   "bootstrap": ["1.1.1.1", "1.0.0.1"]},
+    "quad9": {"name": "Quad9 (9.9.9.9, blocks known malware domains)",
+              "doh": "https://dns.quad9.net/dns-query",
+              "bootstrap": ["9.9.9.9", "149.112.112.112"]},
+}
+# (name, url, config toggle that enables it)
+BLOCKLISTS = [
+    ("AdGuard DNS filter (ads & trackers)",
+     "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt", "protect_ads"),
+    ("OISD big (ads, trackers, malware)",
+     "https://big.oisd.nl", "protect_ads"),
+    ("URLhaus malware URLs",
+     "https://urlhaus.abuse.ch/downloads/hostfile/", "protect_malware"),
+    ("Phishing Army (phishing URLs)",
+     "https://phishing.army/download/phishing_army_blocklist.txt", "protect_malware"),
+    ("Block List Project - adult content (family)",
+     "https://blocklistproject.github.io/Lists/porn.txt", "protect_family"),
+]
+# App protection presets -> AdGuard blocked-service ids (verify in AdGuard UI)
+APP_PRESETS = {
+    "app_block_social": ("Social media", ["facebook", "instagram", "twitter", "tiktok", "snapchat", "reddit", "pinterest"]),
+    "app_block_video": ("Video streaming", ["youtube", "netflix", "twitch", "vimeo", "disneyplus", "hulu"]),
+    "app_block_gaming": ("Gaming", ["steam", "epic_games", "origin", "battle_net", "roblox", "minecraft", "leagueoflegends"]),
+}
+
+def _lines(text):
+    return [x.strip() for x in str(text or "").replace(",", "\n").splitlines() if x.strip()]
+
+def adguard_compose(c):
+    return f"""# KirraGate-generated AdGuard Home (DNS protection, default ON).
+# Ports: 53 DNS (tcp+udp), {c['adguard_setup_port']} first-run setup, {c['adguard_admin_port']} admin.
+# WARNING: port 53 must be free on the host (stop systemd-resolved stub or
+# bind to a dedicated IP). LAN-only: never port-forward 53 or the admin UI.
+# First run: open http://{c['adguard_host']}:{c['adguard_setup_port']} and set the admin
+# password, or review conf/AdGuardHome.yaml (generated by KirraGate) first.
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: kirragate-adguard
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "{c['adguard_setup_port']}:3000/tcp"
+      - "{c['adguard_admin_port']}:80/tcp"
+    volumes:
+      - ./work:/opt/adguardhome/work
+      - ./conf:/opt/adguardhome/conf
+    cap_add: [NET_BIND_SERVICE]
+    restart: unless-stopped
+# Admin: http://{c['adguard_host']}:{c['adguard_admin_port']}/  DHCP DNS -> {c['adguard_host']}
+"""
+
+def adguard_yaml(c):
+    prov = DNS_PROVIDERS.get(c.get("dns_provider", "cloudflare"), DNS_PROVIDERS["cloudflare"])
+    filters, fid = [], 1
+    for name, url, toggle in BLOCKLISTS:
+        filters.append(f"  - enabled: {'true' if c.get(toggle) else 'false'}\n    url: {url}\n    name: {name}\n    id: {fid}")
+        fid += 1
+    rules = [f"@@||{d}^" for d in _lines(c.get("custom_allow"))]
+    rules += [f"||{d}^" for d in _lines(c.get("custom_block"))]
+    rules_yaml = "\n".join(f"  - '{r}'" for r in rules) if rules else "  []"
+    if rules:
+        rules_yaml = "\n" + rules_yaml
+    services = []
+    for key, (_label, ids) in APP_PRESETS.items():
+        if c.get(key):
+            services += ids
+    svc_yaml = "\n".join(f"    - {s}" for s in services) if services else "    []"
+    if services:
+        svc_yaml = "\n" + svc_yaml
+    return f"""# KirraGate-generated AdGuardHome.yaml TEMPLATE - review before use.
+# Place at conf/AdGuardHome.yaml next to the compose file. If this file is
+# present AdGuard skips first-run setup, so set an admin user/password hash
+# (bcrypt) below or delete the file and use the setup page on port {c['adguard_setup_port']}.
+bind_host: 0.0.0.0
+bind_port: 80
+users: []  # TODO: add admin user with bcrypt password hash, or use setup page
+dns:
+  bind_hosts: [0.0.0.0]
+  port: 53
+  upstream_dns:
+    - {prov['doh']}
+  bootstrap_dns: [{', '.join(prov['bootstrap'])}]
+  protection_enabled: {'true' if c['adguard_enabled'] else 'false'}
+  blocking_mode: default
+  safebrowsing_enabled: {'true' if c['protect_malware'] else 'false'}
+  parental_enabled: {'true' if c['protect_family'] else 'false'}
+  safesearch_enabled: {'true' if c['protect_family'] else 'false'}
+filters:
+{chr(10).join(filters)}
+whitelist_filters: []
+user_rules:{rules_yaml}
+blocked_services:
+  schedule:
+    time_zone: Local
+  ids:{svc_yaml}
+# Upstream: {prov['name']}. DHCP (OPNsense) DNS server must be {c['adguard_host']}.
+"""
+
+def adguard_dhcp_steps(c):
+    return [
+        f"Install AdGuard from this panel, then open http://{c['adguard_host']}:{c['adguard_setup_port']} once and set the admin password (skip if you placed the generated AdGuardHome.yaml with a password hash).",
+        f"In OPNsense: Services > DHCPv4 > LAN, set DNS server to {c['adguard_host']} ONLY. Remove any other DNS servers, otherwise devices bypass AdGuard.",
+        "Save, then renew a device's lease (toggle Wi-Fi off/on) and confirm its DNS server is the AdGuard address.",
+        "Optional hard enforcement: OPNsense firewall rule redirecting LAN UDP/TCP 53 to AdGuard, and block DNS-over-TLS port 853, so hard-coded DNS cannot bypass.",
+        f"Admin UI afterwards: http://{c['adguard_host']}:{c['adguard_admin_port']}/ (LAN only, never port-forward).",
+    ]
+
+def adguard_test_steps(c):
+    return [
+        f"From a LAN device: nslookup doubleclick.net {c['adguard_host']}  (or: dig @{c['adguard_host']} doubleclick.net) - a blocked result (0.0.0.0 / NXDOMAIN) means ads filtering works.",
+        f"nslookup example.com {c['adguard_host']} should return a normal address.",
+        "Open the AdGuard admin Query Log: your test queries appear, blocked ones marked Blocked with the list name.",
+        "If nothing is blocked, the device is not using AdGuard DNS yet - recheck the DHCP DNS step and renew the lease.",
+    ]
+
+def install_adguard(c, base=BASE, run_docker=True):
+    adir = os.path.join(base, "adguard")
+    os.makedirs(os.path.join(adir, "conf"), exist_ok=True)
+    os.makedirs(os.path.join(adir, "work"), exist_ok=True)
+    files = {}
+    for rel, content in (("docker-compose.yml", adguard_compose(c)),
+                         (os.path.join("conf", "AdGuardHome.yaml"), adguard_yaml(c))):
+        path = os.path.join(adir, rel)
+        with open(path, "w") as f: f.write(content)
+        try: os.chmod(path, 0o600)
+        except OSError: pass
+        files[rel] = path
+    c["adguard_installed"] = True
+    result = {"ok": True, "files": files, "docker": "not run",
+              "warning": "Set the AdGuard admin password on first run; keep adguard/ private; LAN-only, never port-forward DNS/admin."}
+    if run_docker:
+        if shutil.which("docker"):
+            try:
+                r = subprocess.run(["docker", "compose", "-f", files["docker-compose.yml"], "up", "-d"],
+                                   capture_output=True, text=True, timeout=300)
+                result["docker"] = "started" if r.returncode == 0 else "failed: " + (r.stderr or r.stdout)[-500:]
+            except Exception as e:
+                result["docker"] = f"failed: {e}"
+        else:
+            result["docker"] = "docker not found - run: docker compose -f adguard/docker-compose.yml up -d"
+    return result
+
+def adguard_admin_url(c):
+    return f"http://{c['adguard_host']}:{c['adguard_admin_port']}/"
+
+def adguard_status(c, demo=False, base=BASE):
+    st = {"enabled": bool(c.get("adguard_enabled")), "installed": bool(c.get("adguard_installed")),
+          "host": c["adguard_host"], "admin_url": adguard_admin_url(c),
+          "setup_url": f"http://{c['adguard_host']}:{c['adguard_setup_port']}/",
+          "dns_provider": c.get("dns_provider", "cloudflare"),
+          "protect_ads": bool(c.get("protect_ads")), "protect_malware": bool(c.get("protect_malware")),
+          "protect_family": bool(c.get("protect_family")),
+          "app_presets": {k: bool(c.get(k)) for k in APP_PRESETS},
+          "blocklists": [{"name": n, "url": u, "enabled": bool(c.get(t))} for n, u, t in BLOCKLISTS],
+          "dhcp_steps": adguard_dhcp_steps(c), "test_steps": adguard_test_steps(c)}
+    if demo:
+        st.update({"state": "running (demo)", "installed": True}); return st
+    compose = os.path.join(base, "adguard", "docker-compose.yml")
+    if not c.get("adguard_installed") and not os.path.exists(compose):
+        st["state"] = "not installed"
+    else:
+        st["state"] = "configured"
+        if shutil.which("docker"):
+            try:
+                r = subprocess.run(["docker", "ps", "--format", "{{.Names}}"],
+                                   capture_output=True, text=True, timeout=10)
+                if "kirragate-adguard" in (r.stdout or ""):
+                    st["state"] = "running"
+            except Exception:
+                pass
+    return st
+
+
 CSS = """body{font-family:system-ui,sans-serif;margin:0;background:#17102b;color:#f3efff}
 header{padding:20px 28px;background:#241547;display:flex;gap:16px;align-items:center}
 header img{width:56px;height:56px;border-radius:12px} h1{margin:0} .sub{color:#c9bfff}
@@ -409,6 +598,46 @@ events to Wazuh as CEF (enable forwarding in KirraWatch's Wazuh panel).</p>
 <p>Windows (admin PowerShell):</p><pre>{esc(st['agents']['windows'])}</pre>
 </div>"""
 
+def protection_panel(c, demo=False, message=""):
+    st = adguard_status(c, demo=demo)
+    msg = f"<p class=warn>{esc(message)}</p>" if message else ""
+    lists = "\n".join(("ON  " if b["enabled"] else "off ") + b["name"] for b in st["blocklists"])
+    dhcp = "\n".join(f"{i+1}. {x}" for i, x in enumerate(st["dhcp_steps"]))
+    test = "\n".join(f"{i+1}. {x}" for i, x in enumerate(st["test_steps"]))
+    prov_opts = "".join(f"<option value={k} {'selected' if c.get('dns_provider')==k else ''}>{esc(v['name'])}</option>" for k, v in DNS_PROVIDERS.items())
+    return f"""<div class=card><h2>Protection - AdGuard Home (default ON)</h2>
+{msg}
+<p>Status: <b>{esc(st['state'])}</b> &middot; DNS {esc(st['host'])}:53 &middot;
+<a href="{esc(st['admin_url'])}" target=_blank rel=noopener>Open AdGuard admin</a> &middot;
+<a href="{esc(st['setup_url'])}" target=_blank rel=noopener>First-run setup</a></p>
+<p>Blocks ads/trackers and malware/phishing URLs for every device using this DNS.
+LAN-only: never port-forward port 53 or the admin page. Port 53 must be free on the host.</p>
+<form method=post action=/adguard/settings>
+{check('adguard_enabled','AdGuard protection ON (recommended)',c)}
+{check('protect_ads','Block ads & trackers',c)}
+{check('protect_malware','Block malware & phishing URLs + safe browsing',c)}
+{check('protect_family','Family filter - block adult content + safe search',c)}
+<p>App protection (block whole app categories):</p>
+{check('app_block_social','Block social media apps',c)}
+{check('app_block_video','Block video streaming apps',c)}
+{check('app_block_gaming','Block gaming apps',c)}
+<div class=grid>
+{field('adguard_host','AdGuard host (DNS server for LAN)',c)}
+<div><label>Upstream DNS provider</label><select name=dns_provider>{prov_opts}</select></div>
+{field('adguard_admin_port','AdGuard admin port',c)}{field('adguard_setup_port','AdGuard setup port',c)}
+<div><label>Custom allow list (one domain per line, never blocked)</label><textarea name=custom_allow rows=3 style="width:100%">{esc(c.get('custom_allow',''))}</textarea></div>
+<div><label>Custom block list (one domain per line, always blocked)</label><textarea name=custom_block rows=3 style="width:100%">{esc(c.get('custom_block',''))}</textarea></div>
+</div><p><button type=submit>Save protection settings</button></p></form>
+<form method=post action=/adguard/install onsubmit="return confirm('Install AdGuard Home in Docker? KirraGate writes adguard/docker-compose.yml + conf/AdGuardHome.yaml and starts it if Docker is available. Port 53 must be free.')">
+<p><button type=submit>Install AdGuard (one click)</button>
+<a class=btn href="/download/adguard-compose.yml">Download docker-compose.yml</a>
+<a class=btn href="/download/AdGuardHome.yaml">Download AdGuardHome.yaml</a></p></form>
+<h3>Blocklists</h3><pre>{esc(lists)}</pre>
+<h3>Point the LAN at AdGuard (OPNsense DHCP)</h3><pre>{esc(dhcp)}</pre>
+<h3>Test it works</h3><pre>{esc(test)}</pre>
+</div>"""
+
+
 def wizard_form(c, errors=None, demo=False):
     err = "".join(f"<p class=warn>{esc(e)}</p>" for e in (errors or []))
     return page("Setup wizard", f"""{err}
@@ -424,9 +653,20 @@ def wizard_form(c, errors=None, demo=False):
 {field('lan_ip','LAN gateway IP',c)}{field('lan_prefix','LAN prefix (24 = typical)',c)}
 {field('dhcp_start','DHCP range start',c)}{field('dhcp_end','DHCP range end',c)}
 </div></div>
-<div class=card><p class=step>Step 3 - Protection</p>
-{check('adblock_dns','Ad-blocking DNS (Unbound blocklists)',c)}
-<div class=grid>{field('dns_upstream','Upstream DNS',c)}</div>
+<div class=card><p class=step>Step 3 - Protection (AdGuard, default ON)</p>
+{check('adguard_enabled','AdGuard protection ON (recommended)',c)}
+{check('protect_ads','Block ads & trackers',c)}
+{check('protect_malware','Block malware & phishing URLs + safe browsing',c)}
+{check('protect_family','Family filter - block adult content + safe search',c)}
+{check('app_block_social','App protection: block social media',c)}
+{check('app_block_video','App protection: block video streaming',c)}
+{check('app_block_gaming','App protection: block gaming',c)}
+<div class=grid>{field('adguard_host','AdGuard host (LAN DNS server)',c)}
+<div><label>Upstream DNS provider</label><select name=dns_provider>
+<option value=cloudflare {'selected' if c.get('dns_provider')=='cloudflare' else ''}>Cloudflare (fast, privacy)</option>
+<option value=quad9 {'selected' if c.get('dns_provider')=='quad9' else ''}>Quad9 (malware-blocking)</option></select></div>
+{field('dns_upstream','Upstream DNS IP (fallback)',c)}</div>
+<p>Install and full settings are in the Protection panel below; DHCP will point devices at AdGuard.</p>
 {check('wireguard','WireGuard VPN - secure remote access home',c)}
 <div class=grid>{field('wg_port','WireGuard UDP port',c)}{field('wg_network','WireGuard tunnel network',c)}</div></div>
 <div class=card><p class=step>Step 4 - Device groups</p>
@@ -441,6 +681,7 @@ def wizard_form(c, errors=None, demo=False):
 <p>KirraGate generates a summary, checklist and OPNsense config template. Nothing is applied automatically.</p>
 <button type=submit>Generate my setup</button></div></form>
 <div class=card><h2>Status</h2><p><a class=btn href=/status>View status page</a></p></div>
+{protection_panel(c, demo=demo)}
 {wazuh_panel(c, demo=demo)}""")
 
 def result_page(c):
@@ -457,6 +698,7 @@ def result_page(c):
 <p>In OPNsense: System &gt; Settings &gt; Logging &gt; Remote. Add target
 <b>{esc(c['kirrawatch_host'])}:{esc(c['kirrawatch_port'])}</b> UDP and enable firewall, DHCP and DNS logs.
 Then open KirraWatch to see blocked traffic, scans and alerts in plain language.</p></div>
+{protection_panel(c)}
 {wazuh_panel(c)}
 <div class=card><h2>Backup</h2><p>Add the OPNsense config export to <b>KirraBackup</b> on a schedule.
 If the firewall dies, reinstall OPNsense and restore that one file.</p>
@@ -469,11 +711,13 @@ def status_page(c, demo):
         ("WireGuard", ("UDP " + c["wg_port"]) if c["wireguard"] else "off", c["wg_network"] if c["wireguard"] else "-"),
         ("KirraWatch syslog", f"{c['kirrawatch_host']}:{c['kirrawatch_port']}/udp", "forwarding target"),
         ("Wazuh (optional)", c["wazuh_host"] + ":" + c["wazuh_dashboard_port"], "dashboard if installed"),
+        ("AdGuard protection", c["adguard_host"] + ":53", "ON" if c["adguard_enabled"] else "off"),
     ])
     return page("Status", f"""<div class=card><h2>Status {'(demo data)' if demo else ''}</h2>
 <table><tr><th>Interface / service</th><th>Setting</th><th>Notes</th></tr>{rows}</table>
 <p>Live interface state comes from OPNsense itself; KirraGate v1 shows the configured plan.</p>
 <p><a class=btn href=/>Setup wizard</a></p></div>
+{protection_panel(c, demo=demo)}
 {wazuh_panel(c, demo=demo)}""")
 
 def parse_form(body):
@@ -517,6 +761,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/download/wazuh-compose.yml":
             return self.send_body(wazuh_compose(self.config), "text/yaml",
                 extra={"Content-Disposition": "attachment; filename=wazuh-compose.yml"})
+        if path == "/download/adguard-compose.yml":
+            return self.send_body(adguard_compose(self.config), "text/yaml",
+                extra={"Content-Disposition": "attachment; filename=adguard-compose.yml"})
+        if path == "/download/AdGuardHome.yaml":
+            return self.send_body(adguard_yaml(self.config), "text/yaml",
+                extra={"Content-Disposition": "attachment; filename=AdGuardHome.yaml"})
+        if path == "/api/adguard":
+            return self.send_body(json.dumps(adguard_status(self.config, demo=self.demo), indent=2), "application/json")
         if path == "/api/wazuh":
             return self.send_body(json.dumps(wazuh_status(self.config, demo=self.demo), indent=2), "application/json")
         if path == "/api/wazuh/health":
@@ -540,6 +792,8 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if path in ("/wazuh/install", "/wazuh/settings", "/wazuh/test"):
             return self.wazuh_post(path, body)
+        if path in ("/adguard/install", "/adguard/settings"):
+            return self.adguard_post(path, body)
         if path != "/generate":
             return self.send_body("not found", code=404)
         c = parse_form(body)
@@ -547,6 +801,8 @@ class Handler(BaseHTTPRequestHandler):
         if errs:
             return self.send_body(wizard_form(c, errs), code=400)
         c["wazuh_installed"] = Handler.config.get("wazuh_installed", False)
+        c["adguard_installed"] = Handler.config.get("adguard_installed", False)
+        c["adblock_dns"] = c["adguard_enabled"] and c["protect_ads"]
         c["wazuh_passwords"] = Handler.config.get("wazuh_passwords", {})
         Handler.config = c
         self.persist()
@@ -555,6 +811,33 @@ class Handler(BaseHTTPRequestHandler):
     def persist(self):
         if not self.demo:
             save_config(Handler.config, Handler.config_path)
+    def adguard_post(self, path, body):
+        c = Handler.config
+        if path == "/adguard/settings":
+            q = parse_qs(body.decode())
+            for k in ("adguard_enabled", "protect_ads", "protect_malware", "protect_family",
+                      "app_block_social", "app_block_video", "app_block_gaming"):
+                c[k] = q.get(k, ["0"])[0] == "1"
+            for k in ("adguard_host", "adguard_admin_port", "adguard_setup_port",
+                      "dns_provider", "custom_allow", "custom_block"):
+                if k in q: c[k] = q[k][0].strip()
+            c["adblock_dns"] = c["adguard_enabled"] and c["protect_ads"]
+            errs = validate(c)
+            if errs:
+                return self.send_body(page("Protection", protection_panel(c, demo=self.demo, message="; ".join(errs))), code=400)
+            self.persist()
+            return self.send_body(page("Protection", protection_panel(c, demo=self.demo,
+                message="Protection settings saved. Re-run Install AdGuard to regenerate compose/YAML with the new settings." + (" (demo: not written to disk)" if self.demo else ""))))
+        if path == "/adguard/install":
+            if self.demo:
+                return self.send_body(page("Protection", protection_panel(c, demo=True,
+                    message="Demo: would write adguard/docker-compose.yml + conf/AdGuardHome.yaml and docker compose up -d.")))
+            r = install_adguard(c)
+            self.persist()
+            return self.send_body(page("Protection", protection_panel(c, demo=self.demo,
+                message=f"AdGuard configured. Docker: {r['docker']}. {r['warning']} Next: DHCP DNS step below.")))
+        return self.send_body("not found", code=404)
+
     def wazuh_post(self, path, body):
         c = Handler.config
         if path == "/wazuh/settings":

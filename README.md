@@ -4,7 +4,8 @@
 
 Beginner-friendly firewall setup for **OPNsense**: a plain-language wizard
 that generates your setup summary, checklist and OPNsense config template,
-with KirraWatch log monitoring and optional Wazuh security monitoring.
+with AdGuard Home DNS protection (default ON), KirraWatch log monitoring
+and optional Wazuh security monitoring.
 
 Part of the Kirra family by Kirra Sync AU: KirraNAS (storage/apps),
 KirraEncode (video), KirraBackup (backup), KirraWatch (firewall logs),
@@ -19,10 +20,25 @@ upstream. Firewall hardware/VM stays separate from the NAS, which sits
 safely behind it.
 
 ## Features (v1)
-- Setup wizard: WAN/LAN, DHCP range, ad-blocking DNS toggle, WireGuard
+- Setup wizard: WAN/LAN, DHCP range, AdGuard protection toggles, WireGuard
   VPN toggle, device groups (Kids / IoT / Guest), review
 - Generates: plain-language summary, step checklist, downloadable
   OPNsense `config.xml` template (no passwords/keys inside)
+- Protection panel (AdGuard Home, **default ON**): status, one-click
+  **Install AdGuard** writing `adguard/docker-compose.yml`
+  (adguard/adguardhome, ports 53 tcp/udp, 3000 setup, 80 admin, work/conf
+  volumes) + generated `conf/AdGuardHome.yaml` (downloadable), started if
+  Docker is available. Auto-configuration: upstream DNS choice
+  (Cloudflare/Quad9 DoH), blocklists (AdGuard DNS filter + OISD for
+  ads/trackers, URLhaus + Phishing Army for malware/phishing URLs, adult
+  list behind the family toggle), safe browsing, family/safe-search toggle,
+  app-protection presets (block social / video / gaming service categories),
+  custom allow/block domain lists. Plain-language wizard toggles: ads &
+  trackers ON, malware/phishing ON, family filter optional, app checkboxes.
+  OPNsense DHCP guidance points LAN DNS at AdGuard only, with test-DNS steps
+  (nslookup a known ad domain, check Query Log). Set the AdGuard admin
+  password on first run; LAN-only, never port-forward DNS/admin; port 53
+  must be free on the host
 - KirraWatch integration: syslog target + OPNsense remote-logging steps
 - Wazuh (optional) panel: status (not installed / configured / running,
   Docker + dashboard health check), one-click **Install Wazuh** that writes
@@ -47,7 +63,7 @@ Docker: `docker compose up -d` then open port 8769.
 Debian: `sudo bash install.sh` installs a systemd service.
 
 ## Safety
-LAN-only, no login in v1: do not port-forward port 8769 or the Wazuh dashboard. Generated Wazuh passwords live in `config.json` and `wazuh/docker-compose.yml` (both git-ignored, chmod 600): rotate them. First Wazuh run needs indexer certificates generated per Wazuh Docker docs, and the ossec snippet merged into the manager config. KirraGate
+LAN-only, no login in v1: do not port-forward port 8769, the Wazuh dashboard, or AdGuard DNS (53)/admin. Generated Wazuh passwords live in `config.json` and `wazuh/docker-compose.yml` (both git-ignored, chmod 600): rotate them. First Wazuh run needs indexer certificates generated per Wazuh Docker docs, and the ossec snippet merged into the manager config. KirraGate
 generates templates and checklists; it does not change your firewall.
 Review everything, apply in the OPNsense UI, change default passwords,
 and generate WireGuard keys on the firewall itself.

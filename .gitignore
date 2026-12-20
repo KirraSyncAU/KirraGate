@@ -1,4 +1,5 @@
 config.json
 wazuh/
+adguard/
 __pycache__/
 *.pyc
