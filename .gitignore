@@ -1,3 +1,4 @@
 config.json
+wazuh/
 __pycache__/
 *.pyc
