@@ -1,0 +1,20 @@
+{
+  "hostname": "kirragate",
+  "domain": "home.lan",
+  "wan_type": "dhcp",
+  "lan_ip": "192.168.1.1",
+  "lan_prefix": "24",
+  "dhcp_start": "192.168.1.100",
+  "dhcp_end": "192.168.1.199",
+  "adblock_dns": true,
+  "dns_upstream": "1.1.1.1",
+  "wireguard": true,
+  "wg_port": "51820",
+  "wg_network": "10.10.10.1/24",
+  "group_kids": true,
+  "group_iot": true,
+  "group_guest": true,
+  "kirrawatch_host": "192.168.1.10",
+  "kirrawatch_port": "5514",
+  "wazuh_host": "192.168.1.11"
+}

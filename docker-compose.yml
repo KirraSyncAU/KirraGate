@@ -1,0 +1,5 @@
+services:
+  kirragate:
+    build: .
+    ports: ["8769:8769"]
+    restart: unless-stopped
