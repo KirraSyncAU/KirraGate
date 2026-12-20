@@ -54,6 +54,39 @@ safely behind it.
 - KirraBackup note: back up the OPNsense config export on a schedule
 - Demo mode, cross-site POST guard
 
+## Quick install (Debian/Ubuntu)
+
+One command, CasaOS-style — installs Python, downloads KirraGate to
+`/opt/kirragate`, creates a systemd service and starts it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirragate/main/install.sh | sudo bash
+```
+
+Then open `http://<host>:8769/` on your LAN.
+
+Add `--with-docker` for the one-click Docker installs in the dashboard:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirragate/main/install.sh | sudo bash -s -- --with-docker
+```
+
+Options: `--with-docker` / `--no-docker`, `--branch NAME`, `--dry-run`
+(print actions, change nothing), `--uninstall` (add `--purge` to also
+delete `/opt/kirragate`). Re-running the installer updates in place and
+preserves `config.json` and state.
+
+Manual install:
+
+```bash
+git clone https://github.com/KirraSyncAU/kirragate.git
+cd kirragate
+cp config.example.json config.json   # edit as needed
+python3 app.py                       # http://localhost:8769/
+```
+
+> LAN only: no login in v1 — never port-forward port 8769.
+
 ## Quick start
 ```bash
 python3 app.py --demo     # try it with sample settings
@@ -61,6 +94,11 @@ python3 app.py            # http://<host>:8769/
 ```
 Docker: `docker compose up -d` then open port 8769.
 Debian: `sudo bash install.sh` installs a systemd service.
+
+## Image / ISO (planned)
+
+KirraGate is a layer on OPNsense, not a fork: image plan, config-bundle
+route and safety rules in [docs/ISO.md](docs/ISO.md).
 
 ## Safety
 LAN-only, no login in v1: do not port-forward port 8769, the Wazuh dashboard, or AdGuard DNS (53)/admin. Generated Wazuh passwords live in `config.json` and `wazuh/docker-compose.yml` (both git-ignored, chmod 600): rotate them. First Wazuh run needs indexer certificates generated per Wazuh Docker docs, and the ossec snippet merged into the manager config. KirraGate
