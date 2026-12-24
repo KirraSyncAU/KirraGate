@@ -109,3 +109,7 @@ and generate WireGuard keys on the firewall itself.
 ## Licence
 MIT, copyright Rasel Mahmud. OPNsense and Wazuh are separate projects
 under their own licences; KirraGate branding is separate.
+
+## Copyright
+
+Copyright and takedown notices: see [COPYRIGHT.md](COPYRIGHT.md) — contact **KirraSyncAU@gmail.com**.
