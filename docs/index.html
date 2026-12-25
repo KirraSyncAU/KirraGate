@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KirraGate — KirraSyncAU</title><meta name="description" content="Beginner-friendly firewall setup wizard for OPNsense — plain-language steps, DNS protection on by default, KirraWatch monitoring.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1020;color:#eef;line-height:1.55}
+a{color:#8fd3ff}header{padding:56px 20px 36px;text-align:center;background:linear-gradient(135deg,#1b1e3f,#3a2560)}
+h1{font-size:2.6rem;margin:.2em 0}.tag{font-size:1.15rem;color:#cfd2ff;max-width:760px;margin:auto}
+main{max-width:980px;margin:auto;padding:24px 20px 60px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:#1a1c33;border:1px solid #33365e;border-radius:14px;padding:18px}.card h3{margin-top:0}
+.badge{display:inline-block;background:#e8b64c;color:#201a00;border-radius:999px;padding:2px 12px;font-weight:700;font-size:.85rem}
+.status{background:#23264a;border-left:5px solid #e8b64c;padding:14px 18px;border-radius:8px}
+pre{background:#080918;padding:16px;border-radius:10px;overflow:auto}code{font-family:ui-monospace,Menlo,monospace}
+.copy{background:#e8b64c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+img.shot{width:100%;border-radius:12px;border:1px solid #33365e}figure{margin:24px 0}figcaption{color:#b9bce0;font-size:.92rem;text-align:center;margin-top:8px}
+.mock{background:#171936;border:1px dashed #e8b64c;border-radius:14px;padding:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:#22254d;border-radius:10px;padding:14px;text-align:center}.big{font-size:1.6rem;font-weight:800}
+footer{text-align:center;color:#b9bce0;padding:30px 20px;border-top:1px solid #33365e}.btn{display:inline-block;background:#7c5cff;color:#fff;padding:10px 18px;border-radius:9px;text-decoration:none;font-weight:700;margin:6px}</style></head><body>
+<header><span class="badge">KirraSyncAU · open source · no subscription</span>
+<h1>KirraGate</h1><p class="tag">Beginner-friendly firewall setup wizard for OPNsense — plain-language steps, DNS protection on by default, KirraWatch monitoring.</p>
+<p><a class="btn" href="https://github.com/KirraSyncAU/KirraGate">View on GitHub</a>
+<a class="btn" href="https://github.com/KirraSyncAU/KirraGate/blob/main/README.md">Full README</a></p></header>
+<main><div class="status"><strong>Honest status:</strong> v1 wizard. KirraGate does not fork or replace the firewall engine: it generates your summary, checklist and OPNsense config template so security updates flow upstream. Firewall hardware/VM stays separate from the NAS.</div>
+<h2>What it does</h2><div class="grid"><div class="card"><h3>🧙 Setup wizard</h3><p>WAN/LAN, DHCP, device groups (Kids / IoT / Guest), WireGuard toggle, review — in plain language.</p></div><div class="card"><h3>🛡️ DNS protection</h3><p>AdGuard Home default ON with curated blocklists and family-filter options; LAN-only, never port-forward DNS.</p></div><div class="card"><h3>📄 Generated config</h3><p>Downloadable OPNsense config template with no passwords or keys inside.</p></div><div class="card"><h3>👀 KirraWatch link</h3><p>Syslog target and remote-logging steps filled in for your setup.</p></div><div class="card"><h3>🐺 Wazuh optional</h3><p>One-click stack with resource warnings up front; most homes should start with KirraWatch only.</p></div><div class="card"><h3>✅ Checklist</h3><p>Step-by-step list you can tick off, plus a config-backup reminder.</p></div></div><h2>Sample wizard mockup</h2><div class="mock"><p><span class="badge">SAMPLE MOCKUP — demo data</span></p>
+<div class="tiles"><div class="tile"><div class="big">🌐 WAN / LAN</div>Guided setup</div>
+<div class="tile"><div class="big">🛡️ DNS protection</div>On by default</div>
+<div class="tile"><div class="big">👨‍👩‍👧 Device groups</div>Kids · IoT · Guest</div>
+<div class="tile"><div class="big">✅ Checklist</div>Plain-language steps</div></div></div><h2>Install</h2><pre><code>curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/KirraGate/main/install.sh | sudo bash</code></pre>
+<button class="copy" data-cmd="curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/KirraGate/main/install.sh | sudo bash">Copy install command</button><p>Then open http://&lt;host&gt;:8769/ on your LAN and follow the wizard. You still install OPNsense itself on your firewall hardware/VM.</p>
+<h2>Family</h2><p>Part of the KirraSyncAU suite:
+<a href="https://kirrasyncau.github.io/KirraNAS/">KirraNAS</a> ·
+<a href="https://kirrasyncau.github.io/KirraNVR/">KirraNVR</a> ·
+<a href="https://kirrasyncau.github.io/KirraDisk/">KirraDisk</a> ·
+<a href="https://kirrasyncau.github.io/kirrabackup/">KirraBackup</a> ·
+<a href="https://kirrasyncau.github.io/KirraWatch/">KirraWatch</a> ·
+<a href="https://kirrasyncau.github.io/KirraGate/">KirraGate</a> ·
+<a href="https://kirrasyncau.github.io/KirraRMM/">KirraRMM</a></p>
+</main><footer><p>Concept, idea and project management — <strong>Rasel Mahmud</strong> (founder).
+Developed by Ashi and Arizrah, AI assistants on the KirraSyncAU team.
+Bundled upstream projects are credited in the repository and are never forked or rebranded.</p>
+<p>Copyright / takedown contact: <a href="mailto:KirraSyncAU@gmail.com">KirraSyncAU@gmail.com</a> · MIT licence (see repository).</p></footer>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.cmd);b.textContent='Copied ✓'}catch(e){b.textContent='Select & copy manually'}setTimeout(()=>b.textContent='Copy install command',2500)})</script></body></html>
