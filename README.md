@@ -11,6 +11,10 @@ Part of the Kirra family by Kirra Sync AU: KirraNAS (storage/apps),
 KirraEncode (video), KirraBackup (backup), KirraWatch (firewall logs),
 KirraGate (firewall).
 
+## ⭐ Agent Actions (planned)
+
+Coming via KirraWatch: a visible **Agent Actions** log reporting every agent task in plain English with expandable technical detail, Cases auto-created and auto-closed only when verified, and an **Action Needed** list for anything waiting on you. *Planned, not yet built.*
+
 ## Why OPNsense?
 OPNsense is fully open source (BSD licence) and redistributable. pfSense
 has Netgate licensing/trademark limits that make building a product on it
