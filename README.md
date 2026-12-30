@@ -16,9 +16,8 @@ KirraGate (firewall).
 Coming via KirraWatch: a visible **Agent Actions** log reporting every agent task in plain English with expandable technical detail, Cases auto-created and auto-closed only when verified, and an **Action Needed** list for anything waiting on you. *Planned, not yet built.*
 
 ## Why OPNsense?
-OPNsense is fully open source (BSD licence) and redistributable. pfSense
-has Netgate licensing/trademark limits that make building a product on it
-risky. KirraGate does not fork the firewall engine: it is a wizard,
+OPNsense is fully open source (BSD licence) and redistributable.
+KirraGate does not fork the firewall engine: it is a wizard,
 templates and guidance on top of OPNsense, so security updates flow
 upstream. Firewall hardware/VM stays separate from the NAS, which sits
 safely behind it.
@@ -60,7 +59,7 @@ safely behind it.
 
 ## Quick install (Debian/Ubuntu)
 
-One command, CasaOS-style — installs Python, downloads KirraGate to
+One command — installs Python, downloads KirraGate to
 `/opt/kirragate`, creates a systemd service and starts it:
 
 ```bash

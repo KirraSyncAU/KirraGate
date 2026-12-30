@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KirraGate installer for Debian/Ubuntu (CasaOS-style one-liner).
+# KirraGate installer for Debian/Ubuntu (one-command install).
 #
 #   curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirragate/main/install.sh | sudo bash
 #   curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirragate/main/install.sh | sudo bash -s -- --with-docker
