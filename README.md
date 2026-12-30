@@ -110,6 +110,10 @@ generates templates and checklists; it does not change your firewall.
 Review everything, apply in the OPNsense UI, change default passwords,
 and generate WireGuard keys on the firewall itself.
 
+## Help → About
+
+In the app: **❓ Help → ⭐ About** (no separate About tab) — version/build, [repository](https://github.com/KirraSyncAU/KirraGate) + [organisation](https://github.com/KirraSyncAU), [releases/updates](https://github.com/KirraSyncAU/KirraGate/releases), [changelog](https://github.com/KirraSyncAU/KirraGate/blob/main/CHANGELOG.md), [report an issue](https://github.com/KirraSyncAU/KirraGate/issues), credit (Rasel Mahmud, founder — concept, idea and project management; Ashi and Arizrah developers), MIT, KirraSyncAU@gmail.com, and Copy system info (no secrets). The small version in the header/footer opens About.
+
 ## Licence
 MIT, copyright Rasel Mahmud. OPNsense and Wazuh are separate projects
 under their own licences; KirraGate branding is separate.

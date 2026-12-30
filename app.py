@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PORT = 8769
+VERSION = "1.0.0"  # KirraGate v1 (README); WAZUH_VERSION below is the upstream pin
 
 DEFAULTS = {
     "hostname": "kirragate", "domain": "home.lan",
@@ -563,8 +564,12 @@ table{width:100%;border-collapse:collapse} td,th{padding:8px;border-bottom:1px s
 def page(title, body):
     return f"""<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>{esc(title)} - KirraGate</title><link rel=icon href=/icon.webp><style>{CSS}</style></head>
-<body><header><img src=/icon.webp alt=""><div><h1>KirraGate</h1><div class=sub>Beginner firewall setup for OPNsense</div></div></header>
-<main>{body}</main></body></html>"""
+<body><header><img src=/icon.webp alt=""><div><h1>KirraGate</h1><div class=sub>Beginner firewall setup for OPNsense</div></div>
+<a class=btn style="margin-left:auto;padding:4px 10px;font-size:12px" href="/help#about" title="Help → About">KirraGate {VERSION}</a>
+<a class=btn style="padding:4px 10px;font-size:12px" href="/help">❓ Help</a></header>
+<main>{body}</main>
+<footer style="text-align:center;padding:14px"><a href="/help#about" title="Help → About">KirraGate {VERSION} · KirraSyncAU</a></footer>
+</body></html>"""
 
 def field(name, label, c, typ="text"):
     return f'<div><label>{esc(label)}</label><input type={typ} name={name} value="{esc(c[name])}"></div>'
@@ -637,6 +642,25 @@ LAN-only: never port-forward port 53 or the admin page. Port 53 must be free on 
 <h3>Test it works</h3><pre>{esc(test)}</pre>
 </div>"""
 
+
+def help_page():
+    """Help, with About inside it (Kirra standard: no separate About tab)."""
+    return page("Help", f"""
+<div class=card><h2>❓ Help</h2>
+<p>KirraGate is a plain-language wizard: answer the questions, review the
+summary and checklist, then apply the generated template in OPNsense.
+KirraGate does not change your firewall itself. LAN only — never
+port-forward port 8769. Stuck? Help → ⭐ About → Copy system info, then
+Report an issue (no passwords or tokens).</p></div>
+<div class=card id=about><h2>⭐ About KirraGate</h2>
+<p>Version <b>{VERSION}</b> · Build {VERSION} · Open source, no limitations, no subscription.
+Upstream OPNsense, AdGuard Home and Wazuh are credited and remain under their own licences; KirraGate is a wizard/templates layer, not a fork.</p>
+<p>Concept, idea and project management — <b>Rasel Mahmud</b> (founder). Developers: <b>Ashi and Arizrah</b> on his team.</p>
+<p>🌐 Repository: <a href="https://github.com/KirraSyncAU/KirraGate" target=_blank rel=noopener>github.com/KirraSyncAU/KirraGate</a> · Organisation: <a href="https://github.com/KirraSyncAU" target=_blank rel=noopener>github.com/KirraSyncAU</a><br>⬇️ <a href="https://github.com/KirraSyncAU/KirraGate/releases" target=_blank rel=noopener>Releases / updates</a> · 📜 <a href="https://github.com/KirraSyncAU/KirraGate/blob/main/CHANGELOG.md" target=_blank rel=noopener>Changelog</a> · 🐛 <a href="https://github.com/KirraSyncAU/KirraGate/issues" target=_blank rel=noopener>Report an issue</a></p>
+<p>MIT licence. Copyright contact: KirraSyncAU@gmail.com.</p>
+<p><button onclick="copySysInfo(this)">📋 Copy system info</button>
+<span>For issue reports — version + browser only, no passwords or tokens.</span></p>
+<script>function copySysInfo(btn){{const t=['App: KirraGate','Version: '+'1.0.0','Build: '+'1.0.0','Browser: '+navigator.userAgent,'Language: '+navigator.language,'Platform: '+(navigator.platform||'')].join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{{if(btn)btn.textContent='✓ Copied — no passwords or tokens'}}).catch(()=>{{const p=document.createElement('pre');p.textContent=t;if(btn)btn.after(p)}})}}</script></div>""")
 
 def wizard_form(c, errors=None, demo=False):
     err = "".join(f"<p class=warn>{esc(e)}</p>" for e in (errors or []))
@@ -753,6 +777,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body("no icon", code=404)
         if path == "/":
             return self.send_body(wizard_form(self.config, demo=self.demo))
+        if path == "/help":
+            return self.send_body(help_page())
         if path == "/status":
             return self.send_body(status_page(self.config, self.demo))
         if path == "/download/config.xml":
